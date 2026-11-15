@@ -1,0 +1,8 @@
+work/
+dist/
+build/
+release/
+_old-src/
+tools/nexus-upload.*
+*.ba2
+*.zip
