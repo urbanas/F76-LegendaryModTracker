@@ -6,3 +6,4 @@ _old-src/
 tools/nexus-upload.*
 *.ba2
 *.zip
+DEVELOPER-NOTES.md

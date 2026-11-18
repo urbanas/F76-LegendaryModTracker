@@ -483,11 +483,66 @@ package
          return param1.split("\"").join("").split("\\").join("").split("|").join("");
       }
       
+      public static function lmkCount(param1:String) : int
+      {
+         var n:int = 0;
+         var i:int = 0;
+         while(i < param1.length)
+         {
+            if(param1.charCodeAt(i) == 172 || param1.charCodeAt(i) == 9733)
+            {
+               n++;
+            }
+            i++;
+         }
+         return n;
+      }
+
+      public static function lmkJunk(c:int) : Boolean
+      {
+         return c <= 47 || c >= 58 && c <= 64 || c >= 91 && c <= 96 || c >= 123 && c <= 191 || c >= 8192 && c <= 11263 || c >= 55296 && c <= 63743 || c >= 65024 && c <= 65039;
+      }
+
       public static function lmkKey(param1:String) : String
       {
-         var n:int = lmkStars(param1);
-         var r:String = param1.substr(n).replace(/^\s+/,"").replace(/\s+$/,"");
-         return param1.substr(0,n) + r;
+         var n:int = lmkCount(param1);
+         var r:String = param1;
+         var f:int = 0;
+         var l:int = -1;
+         var i:int = 0;
+         while(i < param1.length)
+         {
+            if(param1.charCodeAt(i) == 172 || param1.charCodeAt(i) == 9733)
+            {
+               if(l < 0)
+               {
+                  f = i;
+               }
+               l = i;
+            }
+            i++;
+         }
+         if(l >= 0)
+         {
+            r = param1.substr(l + 1);
+            if(r.replace(/[\s\[\]{}<>()]/g,"").length == 0)
+            {
+               r = param1.substr(0,f);
+            }
+         }
+         r = r.split(String.fromCharCode(172)).join(" ").split(String.fromCharCode(9733)).join(" ");
+         r = r.replace(/\[[^\]]*\]|\{[^}]*\}|<[^>]*>/g," ");
+         var a:int = 0;
+         var b:int = r.length;
+         while(a < b && lmkJunk(r.charCodeAt(a)))
+         {
+            a++;
+         }
+         while(b > a && lmkJunk(r.charCodeAt(b - 1)))
+         {
+            b--;
+         }
+         return n + ":" + r.substring(a,b).replace(/\s+/g," ");
       }
       
       public static function lmkSuffix(param1:Object, param2:String) : String
@@ -505,23 +560,8 @@ package
          try
          {
             name = param2;
-            tier = lmkStars(name);
-            if(tier <= 0)
-            {
-               e = name.length;
-               while(e > 0 && (name.charCodeAt(e - 1) == 172 || name.charCodeAt(e - 1) == 9733 || name.charAt(e - 1) == " "))
-               {
-                  e--;
-               }
-               st = name.substr(e).split(" ").join("");
-               tier = st.length;
-               if(tier < 1 || tier > 4 || lmkStars(st) != tier)
-               {
-                  return "";
-               }
-               name = st.substr(0,tier) + " " + name.substr(0,e);
-            }
-            if(tier < 1 || tier > 4)
+            tier = lmkCount(name);
+            if(tier > 4)
             {
                return "";
             }
@@ -542,19 +582,31 @@ package
                      set = {};
                      for each(n in String(doc["t" + t]).split("|"))
                      {
-                        set[lmkKey(n)] = true;
+                        n = lmkKey(n);
+                        set[n] = true;
+                        set["0" + n.substr(n.indexOf(":"))] = true;
                      }
                      LmkKnown["t" + t] = set;
                   }
                   t++;
                }
             }
-            known = LmkKnown["t" + tier];
-            if(known == null)
+            n = lmkKey(lmkClean(name));
+            if(n.charAt(n.length - 1) == ":")
             {
                return "";
             }
-            return known[lmkKey(lmkClean(name))] == true ? " " + String.fromCharCode(8730) : "";
+            t = tier > 0 ? tier : 1;
+            while(t <= (tier > 0 ? tier : 4))
+            {
+               known = LmkKnown["t" + t];
+               if(known != null && known[n] == true)
+               {
+                  return " " + String.fromCharCode(8730);
+               }
+               t++;
+            }
+            return "";
          }
          catch(err:Error)
          {
@@ -641,7 +693,7 @@ package
                if(!(m == null || m.text == null || m.filterFlag != 1))
                {
                   n = lmkClean(String(m.text));
-                  if(lmkStars(n) == tier)
+                  if(lmkCount(n) == tier || lmkCount(n) == 0)
                   {
                      names.push(n);
                   }
