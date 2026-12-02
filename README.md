@@ -72,6 +72,12 @@ Compare `out\scripts\SecureTrade.as` with `src\securetrade\scripts\SecureTrade.a
 - `tools\ba2write.py build <out.ba2> path=file ...` / `check <ba2>`: write or verify a GNRL BA2
   (name hash = CRC32 reflected, init 0, no final xor)
 - `tools\swfstr.py <swf> <regex>`: list identifiers in a SWF (quick look for class and field names)
+- `tools\gen_aliases.py [game dir]`: rewrites the `LMK-ALIASES` block in `ExamineMenu.as` and
+  `ItemListEntry.as`. Some translations (e.g. Chinese) name the effect on an item differently from
+  the crafted legendary mod. The script pairs them through the crafting recipes in `SeventySix.esm`
+  (COBJ: created OMOD + LegendaryShard component) for all 13 languages, so both names get the same
+  key. Merges that would join two different effects are skipped and printed. Re-run it after game
+  updates, then rebuild. `tools\esmlite.py` is the small ESM / .strings reader it uses.
 
 ## License
 

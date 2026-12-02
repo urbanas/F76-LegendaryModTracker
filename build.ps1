@@ -2,7 +2,7 @@
 #   .\build.ps1                 -> dist\LegendaryModTracker.ba2 + dist\LegendaryModTracker-<Version>.zip
 #   .\build.ps1 -Install        -> also copies the .ba2 into the game's Data folder
 param(
-    [string]$Version = "1.3",
+    [string]$Version = "1.5",
     [string]$GameDir = "E:\SteamLibrary\steamapps\common\Fallout76",
     [string]$Java    = "C:\Program Files\Eclipse Adoptium\jre-21.0.13.9-hotspot\bin\java.exe",
     [string]$FFDec   = "C:\Program Files (x86)\FFDec\ffdec.jar",

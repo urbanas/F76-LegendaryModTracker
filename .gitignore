@@ -7,3 +7,4 @@ tools/nexus-upload.*
 *.ba2
 *.zip
 DEVELOPER-NOTES.md
+__pycache__/
