@@ -2,8 +2,13 @@ package
 {
    import Shared.AS3.ItemListEntryBase;
    import Shared.GlobalFunc;
+   import flash.display.DisplayObject;
+   import flash.display.DisplayObjectContainer;
+   import flash.display.Loader;
    import flash.display.MovieClip;
+   import flash.events.Event;
    import flash.text.TextField;
+   import flash.utils.getQualifiedClassName;
    
    public class ItemListEntry extends ItemListEntryBase
    {
@@ -17,6 +22,18 @@ package
       public static var LmkAlias:Object = null;
       
       public static var LmkKnown:Object = null;
+
+      // Better Containers (Nexus 4485) draws its own rows from the item data, so the " √" added in
+      // SetEntryText never shows there. One list entry ticks a hook that wraps BC's list panels'
+      // public rowInfo and marks learned loose legendary mods with BC's own "known" check
+      // (legendaryStatus.learned = true, the same mark BC uses for learned plans).
+      public static var LmkBCTicker:ItemListEntry = null;
+
+      public static var LmkBCPanels:Array = [];
+
+      public static var LmkBCWraps:Array = [];
+
+      private var lmkBCFrames:int = 0;
       
       public var LeftIcon_mc:MovieClip;
       
@@ -39,6 +56,165 @@ package
          super();
          this.BaseTextFieldWidth = textField.width;
          this.BaseTextFieldX = textField.x;
+         addEventListener(Event.ENTER_FRAME,this.lmkBCTick);
+      }
+
+      private function lmkBCTick(param1:Event) : void
+      {
+         if(LmkBCTicker != this)
+         {
+            // only one entry (one that is on stage) does the work
+            if(stage == null || LmkBCTicker != null && LmkBCTicker.stage != null)
+            {
+               return;
+            }
+            LmkBCTicker = this;
+            LmkBCPanels = [];
+            LmkBCWraps = [];
+         }
+         if(--this.lmkBCFrames > 0)
+         {
+            return;
+         }
+         this.lmkBCFrames = 30;
+         lmkHookBC(this);
+      }
+
+      public static function lmkFindBC(param1:DisplayObject) : DisplayObjectContainer
+      {
+         var o:Object = param1;
+         var menu:DisplayObjectContainer = null;
+         var c:DisplayObject = null;
+         var i:int = 0;
+         var guard:int = 0;
+         while(o != null && guard++ < 40)
+         {
+            try
+            {
+               if(o["BetterContainers"] is DisplayObjectContainer)
+               {
+                  return o["BetterContainers"] as DisplayObjectContainer;
+               }
+            }
+            catch(e1:Error)
+            {
+            }
+            try
+            {
+               if(menu == null && o["Menu_mc"] is DisplayObjectContainer)
+               {
+                  menu = o["Menu_mc"] as DisplayObjectContainer;
+               }
+            }
+            catch(e2:Error)
+            {
+            }
+            try
+            {
+               o = o.parent;
+            }
+            catch(e3:Error)
+            {
+               o = null;
+            }
+         }
+         // BC moves its Loader into the SecureTrade menu; look for it there as well
+         i = 0;
+         while(menu != null && i < menu.numChildren)
+         {
+            c = menu.getChildAt(i);
+            try
+            {
+               if(c is Loader && (c as Loader).content is DisplayObjectContainer && getQualifiedClassName((c as Loader).content).indexOf("BetterContainers") >= 0)
+               {
+                  return (c as Loader).content as DisplayObjectContainer;
+               }
+            }
+            catch(e4:Error)
+            {
+            }
+            i++;
+         }
+         return null;
+      }
+
+      public static function lmkHookBC(param1:DisplayObject) : void
+      {
+         var bc:DisplayObjectContainer = null;
+         var p:Object = null;
+         var i:int = 0;
+         var k:int = 0;
+         try
+         {
+            bc = lmkFindBC(param1);
+            if(bc == null)
+            {
+               return;
+            }
+            i = 0;
+            while(i < bc.numChildren)
+            {
+               p = bc.getChildAt(i);
+               if(getQualifiedClassName(p).indexOf("ListPanel") >= 0 && p.hasOwnProperty("rowInfo"))
+               {
+                  k = LmkBCPanels.indexOf(p);
+                  if(k < 0 || p.rowInfo !== LmkBCWraps[k])
+                  {
+                     if(k < 0)
+                     {
+                        k = LmkBCPanels.length;
+                        LmkBCPanels.push(p);
+                     }
+                     LmkBCWraps[k] = lmkWrapRowInfo(p.rowInfo as Function,param1);
+                     p.rowInfo = LmkBCWraps[k];
+                     try
+                     {
+                        p.invalidateRows();
+                     }
+                     catch(e1:Error)
+                     {
+                     }
+                  }
+               }
+               i++;
+            }
+         }
+         catch(e:Error)
+         {
+         }
+      }
+
+      public static function lmkWrapRowInfo(orig:Function, owner:DisplayObject) : Function
+      {
+         return function(entry:Object):Object
+         {
+            var info:Object = orig != null ? orig(entry) : null;
+            try
+            {
+               // leave legendary items and anything BC already rated (Improved Workbench data) alone
+               if(entry != null && entry.isLegendary != true && entry.text != null && (info == null || info.legendaryStatus == null))
+               {
+                  if(lmkTag(owner,String(entry.text)).length > 0)
+                  {
+                     if(info == null)
+                     {
+                        info = {};
+                     }
+                     info.legendaryStatus = {
+                        "learned":true,
+                        "keep":false,
+                        "unlearned":false,
+                        "complete":true,
+                        "legendaryMod":true
+                     };
+                  }
+               }
+            }
+            catch(e:Error)
+            {
+            }
+            return info;
+         };
       }
       
       public static function lmkStorage(param1:Object) : Object

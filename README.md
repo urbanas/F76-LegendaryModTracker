@@ -17,7 +17,7 @@ mod list of each `LEGENDARY MOD ★`..`★★★★` category holds every mod of
 |---|---|---|
 | `interface/examinemenu.swf` | `ExamineMenu.as` | While a legendary category is open, saves the learned names of that tier |
 | | `CurrentModListEntry.as` | Adds √ to the inspect screen's CURRENT MODS list |
-| `interface/securetrade.swf` | `ItemListEntry.as` | Adds √ to vendor/container item names |
+| `interface/securetrade.swf` | `ItemListEntry.as` | Adds √ to vendor/container item names; with Better Containers, wraps its list panels' `rowInfo` to show its learned check |
 | | `SecureTrade.as` | Declares `__SFCodeObj` so the storage API attaches to the menu |
 
 All additions are marked `lmk` (search for `lmk` and `__SFCodeObj`). The rest of each file is the game's
