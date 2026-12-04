@@ -514,6 +514,7 @@ package
                this.LeftIcon_mc.ItemLockIcon_mc.gotoAndStop(param1.equipState != 0 ? "isEquipped" : "isUnequipped");
             }
          }
+         SecureTrade.AZOSI_Decorate(this,param1);
          var _loc6_:Array = [];
          _loc6_.push({
             "clip":this.FavoriteIcon_mc,

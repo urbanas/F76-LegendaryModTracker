@@ -18,9 +18,10 @@ mod list of each `LEGENDARY MOD ★`..`★★★★` category holds every mod of
 | `interface/examinemenu.swf` | `ExamineMenu.as` | While a legendary category is open, saves the learned names of that tier |
 | | `CurrentModListEntry.as` | Adds √ to the inspect screen's CURRENT MODS list |
 | `interface/securetrade.swf` | `ItemListEntry.as` | Adds √ to vendor/container item names; with Better Containers, wraps its list panels' `rowInfo` to show its learned check |
-| | `SecureTrade.as` | Declares `__SFCodeObj` so the storage API attaches to the menu |
+| | `SecureTrade.as` | Declares `__SFCodeObj` so the storage API attaches to the menu; carries Loot Excluder's module bridge (`azosi*`) |
 
-All additions are marked `lmk` (search for `lmk` and `__SFCodeObj`). The rest of each file is the game's
+All additions are marked `lmk` (search for `lmk` and `__SFCodeObj`); the `azosi` / `AZOSI_` parts are
+[Loot Excluder](https://www.nexusmods.com/fallout76/mods/4354)'s bridge, copied unchanged from its `securetrade.swf`. The rest of each file is the game's
 own decompiled class. FFDec needs the complete class to re-import it.
 
 **Storage:** the list is saved via the xScal / ZFE `__SFCodeObj.modStorage.save/load` API to
@@ -38,12 +39,22 @@ game language. √ is U+221A, because the game font has no ✓.
 **Requirements at runtime:** [xScal](https://www.nexusmods.com/fallout76/mods/4183) 0.4.31+ **or**
 [ZFE](https://www.nexusmods.com/fallout76/mods/4065) 0.25.0+ (both are a `dxgi.dll`, so use only one).
 
+## Loot Excluder compatibility
+
+Loot Excluder also replaces `securetrade.swf`, and only one copy loads. Its copy is vanilla plus a small
+loader for its modules (`lootexcluder/*.swf`), so ours is built on Loot Excluder's `SecureTrade.as`
+(byte-identical decompile) and `ItemListEntry.as` keeps its `SecureTrade.AZOSI_Decorate` call. Both mods
+then work, as long as `LegendaryModTracker.ba2` is listed **after** `LootExcluder.ba2` in
+`sResourceArchive2List` (Loot Excluder's own copy has no tracker code, so if it loads last the √ disappears
+from containers and vendors). Without Loot Excluder installed, the loader finds no modules and does
+nothing. After a Loot Excluder update, re-export its `securetrade.swf` and compare.
+
 ## Building
 
 Needs Java 21, [JPEXS FFDec](https://github.com/jindrapetrik/jpexs-decompiler) and Python 3.
 
 ```powershell
-.\build.ps1                    # -> dist\LegendaryModTracker.ba2 + dist\LegendaryModTracker-1.3.zip
+.\build.ps1                    # -> dist\LegendaryModTracker.ba2 + dist\LegendaryModTracker-1.7.zip
 .\build.ps1 -Install           # also copies the .ba2 into the game's Data folder
 .\build.ps1 -Version 1.4 -GameDir "D:\Games\Fallout76"
 ```

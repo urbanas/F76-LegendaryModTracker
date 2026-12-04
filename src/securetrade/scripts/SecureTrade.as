@@ -21,10 +21,13 @@ package
    import Shared.GlobalFunc;
    import Shared.HUDModes;
    import flash.display.InteractiveObject;
+   import flash.display.Loader;
    import flash.display.MovieClip;
    import flash.events.Event;
    import flash.events.FocusEvent;
+   import flash.events.IOErrorEvent;
    import flash.events.KeyboardEvent;
+   import flash.net.URLRequest;
    import flash.ui.Keyboard;
    import flash.utils.clearTimeout;
    import flash.utils.getTimer;
@@ -32,7 +35,7 @@ package
    import scaleform.gfx.Extensions;
    import scaleform.gfx.TextFieldEx;
    
-   [Embed(source="/_assets/assets.swf", symbol="symbol368")]
+   [Embed(source="/_assets/assets.swf", symbol="symbol367")]
    public class SecureTrade extends IMenu
    {
       
@@ -220,7 +223,7 @@ package
       
       public static const HEIGHT_BUFFER:uint = 250;
       
-      public var __SFCodeObj:Object = {};
+      private static var azosiDecoration:Object = null;
       
       public var ButtonHintBar_mc:BSButtonHintBar;
       
@@ -466,6 +469,16 @@ package
       
       private var m_RefreshSelectionOption:int = 0;
       
+      public var __SFCodeObj:Object = {};
+      
+      private var azosiSlots:Array = [];
+      
+      private var azosiRunning:Boolean = false;
+      
+      private var azosiDeadline:int = 0;
+      
+      private var azosiKind:String = "";
+      
       public function SecureTrade()
       {
          this.ButtonPlayerInventory = new BSButtonHintData("$TransferPlayerLabel","LT","PSN_L2_Alt","Xenon_L2_Alt",1,this.onSwapInventoryPlayer);
@@ -531,6 +544,21 @@ package
       public static function get IsTransferLockingFeatureEnabled() : Boolean
       {
          return m_IsTransferLockingFeatureEnabled;
+      }
+      
+      public static function AZOSI_Decorate(row:Object, data:Object) : void
+      {
+         if(azosiDecoration == null)
+         {
+            return;
+         }
+         try
+         {
+            azosiDecoration.decorateRow(row,data);
+         }
+         catch(decorationError:Error)
+         {
+         }
       }
       
       public function set currencyType(param1:uint) : void
@@ -684,6 +712,10 @@ package
       
       public function set selectedTab(param1:int) : void
       {
+         if(param1 != m_SelectedTab || m_SelectedTabForceChange)
+         {
+            this.azosiNotify("cancel");
+         }
          var _loc2_:SecureTradeInventory = null;
          if(param1 != this.m_SelectedTab || this.m_SelectedTabForceChange)
          {
@@ -734,6 +766,10 @@ package
       
       public function set isOpen(param1:Boolean) : void
       {
+         if(!param1)
+         {
+            this.azosiNotify("stop");
+         }
          if(param1 != this.m_IsOpen)
          {
             if(param1)
@@ -790,6 +826,10 @@ package
       
       public function set selectedList(param1:SecureTradeInventory) : *
       {
+         if(param1 !== m_SelectedList)
+         {
+            this.azosiNotify("cancel");
+         }
          if(param1 != this.m_SelectedList)
          {
             this.m_SelectedList = param1;
@@ -813,6 +853,10 @@ package
       
       public function set modalActive(param1:Boolean) : void
       {
+         if(param1)
+         {
+            this.azosiNotify("cancel");
+         }
          if(param1 != this.m_ModalActive)
          {
             this.m_ModalActive = param1;
@@ -1058,6 +1102,7 @@ package
       override public function onAddedToStage() : void
       {
          super.onAddedToStage();
+         this.azosiStart("trade");
          this.CategoryBar_mc.forceUppercase = false;
          this.CategoryBar_mc.labelWidthScale = this.DEFAULT_CATEGORY_BAR_SCALE;
          this.menuMode = MODE_CONTAINER;
@@ -1388,6 +1433,7 @@ package
       
       private function onSelectedDataChanged(param1:Event) : *
       {
+         this.azosiNotify("selection");
          if(this.selectedList != null)
          {
             if(this.selectedListEntry != null)
@@ -1542,6 +1588,7 @@ package
       
       private function onOtherInvDataUpdate(param1:FromClientDataEvent) : void
       {
+         this.azosiNotify("reload");
          this.m_OfferInventorySortField = param1.data.SortField;
          if(Boolean(param1.data.CorpseInventories) && param1.data.CorpseInventories.length > 0)
          {
@@ -1558,6 +1605,7 @@ package
          {
             this.disableInput = false;
          }
+         this.azosiNotify("inventory");
       }
       
       private function updateOtherInventory() : void
@@ -1774,8 +1822,11 @@ package
       {
          var enabledAction:Boolean;
          var lockedItem:Boolean;
-         var event:Event = param1;
-         var _selectedEntry:Object = this.selectedListEntry;
+         var event:Event;
+         var _selectedEntry:Object;
+         this.azosiNotify("cancel");
+         event = param1;
+         _selectedEntry = this.selectedListEntry;
          this.ClearStartingFocusPreference();
          enabledAction = !this.AcceptButton.ButtonDisabled && this.AcceptButton.ButtonVisible;
          lockedItem = Boolean(_selectedEntry.isTransferLocked) && m_IsTransferLockingFeatureEnabled;
@@ -2121,6 +2172,7 @@ package
       
       private function onInspectItem() : void
       {
+         this.azosiNotify("cancel");
          BSUIDataManager.dispatchEvent(new CustomEvent(EVENT_INSPECT_ITEM,{
             "serverHandleID":this.selectedListEntry.serverHandleID,
             "fromContainer":this.selectedList == this.OfferInventory_mc,
@@ -2131,6 +2183,7 @@ package
       
       private function onLockButton() : void
       {
+         this.azosiNotify("cancel");
          BSUIDataManager.dispatchEvent(new CustomEvent(EVENT_LOCK_ITEM,{
             "serverHandleID":this.selectedListEntry.serverHandleID,
             "fromContainer":this.selectedList == this.OfferInventory_mc,
@@ -2166,6 +2219,10 @@ package
       
       private function onTakeAll() : void
       {
+         if(!this.azosiBeforeTakeAll())
+         {
+            return;
+         }
          var _loc1_:uint = 0;
          if(this.OfferInventory_mc.ItemList_mc.List_mc.itemsShown > 11)
          {
@@ -2174,7 +2231,7 @@ package
          else
          {
             _loc1_ = this.m_CorpseLootMode ? 0 : uint.MAX_VALUE;
-            BSUIDataManager.dispatchEvent(new CustomEvent(EVENT_TAKE_ALL,{"containerID":_loc1_}));
+            this.azosiDispatchTakeAll(_loc1_);
          }
          GlobalFunc.PlayMenuSound(GlobalFunc.MENU_SOUND_OK);
       }
@@ -3174,6 +3231,7 @@ package
       
       private function onBackButton() : void
       {
+         this.azosiNotify("cancel");
          this.ClearSelectedItemValues();
          var _loc1_:Boolean = true;
          if(this.ModalSetPrice_mc.opened)
@@ -3288,6 +3346,7 @@ package
       
       private function onAccept() : void
       {
+         this.azosiNotify("cancel");
          var _loc2_:uint = 0;
          var _loc1_:Boolean = true;
          if(this.ModalConfirmPurchase_mc.open)
@@ -3297,7 +3356,7 @@ package
          else if(this.ModalConfirmTakeAll_mc.open)
          {
             _loc2_ = this.m_CorpseLootMode ? 0 : uint.MAX_VALUE;
-            BSUIDataManager.dispatchEvent(new CustomEvent(EVENT_TAKE_ALL,{"containerID":_loc2_}));
+            this.azosiDispatchTakeAll(_loc2_,true);
          }
          else if(this.ModalConfirmScrap_mc.open)
          {
@@ -3521,6 +3580,10 @@ package
       
       public function ProcessUserEvent(param1:String, param2:Boolean) : Boolean
       {
+         if(this.azosiInput(param1,param2))
+         {
+            return true;
+         }
          if(param1 == "DISABLED")
          {
             return false;
@@ -4119,6 +4182,444 @@ package
       internal function frame69() : *
       {
          stop();
+      }
+      
+      private function azosiStart(kind:String) : void
+      {
+         this.azosiStop();
+         this.azosiRunning = true;
+         this.azosiKind = kind;
+         this.azosiDeadline = getTimer() + 6000;
+         addEventListener(Event.REMOVED_FROM_STAGE,this.azosiRemoved);
+         addEventListener(Event.ENTER_FRAME,this.azosiDiscoveryFrame);
+         if(kind == "trade")
+         {
+            this.azosiLoadSlot("preview","planpreview76_module_v1.swf",false);
+         }
+         this.azosiLoadSlot("loot",kind == "trade" ? "lootexcluder/trade_v1.swf" : "lootexcluder/pip_v1.swf",true);
+      }
+      
+      private function azosiNewLoader() : Loader
+      {
+         var loader:Loader = new Loader();
+         loader.visible = false;
+         loader.mouseEnabled = false;
+         loader.mouseChildren = false;
+         loader.contentLoaderInfo.addEventListener(Event.COMPLETE,this.azosiLoaded);
+         loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR,this.azosiLoadFailed);
+         loader.contentLoaderInfo.addEventListener("securityError",this.azosiLoadFailed);
+         addChild(loader);
+         return loader;
+      }
+      
+      private function azosiLoadSlot(id:String, path:String, marked:Boolean) : void
+      {
+         var slot:Object = {
+            "id":id,
+            "state":0,
+            "markerState":(marked ? 0 : 1),
+            "module":null,
+            "content":null,
+            "loader":null,
+            "marker":null
+         };
+         this.azosiSlots.push(slot);
+         slot.loader = this.azosiNewLoader();
+         if(marked)
+         {
+            slot.marker = this.azosiNewLoader();
+         }
+         try
+         {
+            slot.loader.load(new URLRequest(path));
+         }
+         catch(loadError:Error)
+         {
+            this.azosiFault(slot);
+         }
+         if(marked)
+         {
+            try
+            {
+               slot.marker.load(new URLRequest("lootexcluder/enabled_v1.swf"));
+            }
+            catch(markerError:Error)
+            {
+               slot.markerState = -1;
+               this.azosiFault(slot);
+            }
+         }
+      }
+      
+      private function azosiDisposeLoader(loader:Loader) : void
+      {
+         if(loader == null)
+         {
+            return;
+         }
+         loader.contentLoaderInfo.removeEventListener(Event.COMPLETE,this.azosiLoaded);
+         loader.contentLoaderInfo.removeEventListener(IOErrorEvent.IO_ERROR,this.azosiLoadFailed);
+         loader.contentLoaderInfo.removeEventListener("securityError",this.azosiLoadFailed);
+         try
+         {
+            loader.close();
+         }
+         catch(closeError:Error)
+         {
+         }
+         try
+         {
+            loader.unload();
+         }
+         catch(unloadError:Error)
+         {
+         }
+         if(loader.parent != null)
+         {
+            loader.parent.removeChild(loader);
+         }
+      }
+      
+      private function azosiLoaded(event:Event) : void
+      {
+         if(!this.azosiRunning)
+         {
+            return;
+         }
+         for each(var slot:Object in this.azosiSlots)
+         {
+            if(slot.marker != null && event.currentTarget == slot.marker.contentLoaderInfo)
+            {
+               slot.markerState = 1;
+               this.azosiDisposeLoader(slot.marker);
+               slot.marker = null;
+               this.azosiTryInitialize(slot);
+               return;
+            }
+            if(slot.loader != null && event.currentTarget == slot.loader.contentLoaderInfo)
+            {
+               slot.content = slot.loader.content;
+               this.azosiTryInitialize(slot);
+               return;
+            }
+         }
+      }
+      
+      private function azosiTryInitialize(slot:Object) : void
+      {
+         var candidate:Object;
+         var api:Object;
+         if(!this.azosiRunning || slot.state != 0 || slot.markerState != 1 || slot.content == null)
+         {
+            return;
+         }
+         candidate = slot.content;
+         try
+         {
+            if(int(candidate.abi) != 1 || String(candidate.kind) != String(slot.id) || !(candidate.initialize is Function) || !(candidate.dispose is Function))
+            {
+               this.azosiFault(slot);
+               return;
+            }
+            api = {
+               "abi":1,
+               "kind":this.azosiKind,
+               "host":this,
+               "read":this.azosiRead,
+               "invoke":this.azosiInvoke
+            };
+            if(candidate.initialize(api) !== true || !this.azosiRunning)
+            {
+               this.azosiFault(slot);
+               return;
+            }
+            slot.module = candidate;
+            slot.state = 1;
+            if(slot.id == "loot" && this.azosiKind == "trade")
+            {
+               azosiDecoration = candidate;
+               this.azosiInvoke("refreshRows",[]);
+            }
+         }
+         catch(initializeError:Error)
+         {
+            this.azosiFault(slot);
+         }
+      }
+      
+      private function azosiFault(slot:Object) : void
+      {
+         var candidate:Object = slot.module != null ? slot.module : slot.content;
+         if(candidate != null)
+         {
+            if(azosiDecoration === candidate)
+            {
+               azosiDecoration = null;
+            }
+            try
+            {
+               if(candidate.dispose is Function)
+               {
+                  candidate.dispose();
+               }
+            }
+            catch(disposeError:Error)
+            {
+            }
+         }
+         slot.module = null;
+         slot.content = null;
+         slot.state = -2;
+         this.azosiDisposeLoader(slot.loader);
+         slot.loader = null;
+      }
+      
+      private function azosiLoadFailed(event:Event) : void
+      {
+         if(!this.azosiRunning)
+         {
+            return;
+         }
+         for each(var slot:Object in this.azosiSlots)
+         {
+            if(slot.marker != null && event.currentTarget == slot.marker.contentLoaderInfo)
+            {
+               slot.markerState = -1;
+               this.azosiDisposeLoader(slot.marker);
+               slot.marker = null;
+               this.azosiFault(slot);
+               return;
+            }
+            if(slot.loader != null && event.currentTarget == slot.loader.contentLoaderInfo)
+            {
+               this.azosiFault(slot);
+               return;
+            }
+         }
+      }
+      
+      private function azosiDiscoveryFrame(event:Event) : void
+      {
+         if(!this.azosiRunning)
+         {
+            return;
+         }
+         var pending:Boolean = false;
+         for each(var slot:Object in this.azosiSlots)
+         {
+            if(getTimer() >= this.azosiDeadline)
+            {
+               if(slot.markerState == 0)
+               {
+                  slot.markerState = -1;
+                  this.azosiDisposeLoader(slot.marker);
+                  slot.marker = null;
+               }
+               if(slot.state == 0)
+               {
+                  this.azosiFault(slot);
+               }
+            }
+            if(slot.state == 0 || slot.markerState == 0)
+            {
+               pending = true;
+            }
+         }
+         if(!pending)
+         {
+            removeEventListener(Event.ENTER_FRAME,this.azosiDiscoveryFrame);
+         }
+      }
+      
+      private function azosiLootSlot() : Object
+      {
+         for each(var slot:Object in this.azosiSlots)
+         {
+            if(slot.id == "loot")
+            {
+               return slot;
+            }
+         }
+         return null;
+      }
+      
+      private function azosiNotify(name:String) : void
+      {
+         var slot:Object = this.azosiLootSlot();
+         if(slot == null || slot.state != 1)
+         {
+            return;
+         }
+         try
+         {
+            slot.module.onHostEvent(name);
+         }
+         catch(notifyError:Error)
+         {
+            this.azosiFault(slot);
+         }
+      }
+      
+      private function azosiInput(name:String, pressed:Boolean) : Boolean
+      {
+         var slot:Object = this.azosiLootSlot();
+         if(slot == null || slot.state != 1)
+         {
+            return false;
+         }
+         try
+         {
+            return Boolean(slot.module.input(name,pressed));
+         }
+         catch(inputError:Error)
+         {
+            this.azosiFault(slot);
+         }
+         return false;
+      }
+      
+      private function azosiBeforeTakeAll() : Boolean
+      {
+         var slot:Object = this.azosiLootSlot();
+         if(slot == null || slot.markerState < 0)
+         {
+            return true;
+         }
+         if(slot.markerState == 0 || slot.state == 0)
+         {
+            return false;
+         }
+         if(slot.state != 1)
+         {
+            GlobalFunc.ShowHUDMessage("Loot Excluder: module unavailable. Reinstall the matching modular BA2.");
+            return false;
+         }
+         try
+         {
+            return Boolean(slot.module.beforeTakeAll());
+         }
+         catch(takeAllError:Error)
+         {
+            this.azosiFault(slot);
+         }
+         return false;
+      }
+      
+      private function azosiRemoved(event:Event) : void
+      {
+         if(event.target == this)
+         {
+            this.azosiStop();
+         }
+      }
+      
+      private function azosiStop() : void
+      {
+         this.azosiRunning = false;
+         removeEventListener(Event.REMOVED_FROM_STAGE,this.azosiRemoved);
+         removeEventListener(Event.ENTER_FRAME,this.azosiDiscoveryFrame);
+         for each(var slot:Object in this.azosiSlots)
+         {
+            this.azosiFault(slot);
+            this.azosiDisposeLoader(slot.marker);
+            slot.marker = null;
+         }
+         this.azosiSlots = [];
+      }
+      
+      private function azosiRead(name:String) : *
+      {
+         switch(name)
+         {
+            case "MODE_CONTAINER":
+               return MODE_CONTAINER;
+            case "EVENT_REQUEST_SORT":
+               return EVENT_REQUEST_SORT;
+            case "EVENT_TRANSFER_ITEM":
+               return EVENT_TRANSFER_ITEM;
+            case "EVENT_TAKE_ALL":
+               return EVENT_TAKE_ALL;
+            case "WEAPONS_TAB_INDEX":
+               return WEAPONS_TAB_INDEX;
+            case "m_IsTransferLockingFeatureEnabled":
+               return m_IsTransferLockingFeatureEnabled;
+            case "m_IsTransferLockingSettingAllowStashTransferEnabled":
+               return m_IsTransferLockingSettingAllowStashTransferEnabled;
+            case "PlayerInventory_mc":
+               return PlayerInventory_mc;
+            case "OfferInventory_mc":
+               return OfferInventory_mc;
+            case "InspectButton":
+               return InspectButton;
+            case "m_SelectedTab":
+               return m_SelectedTab;
+            case "m_MenuMode":
+               return m_MenuMode;
+            case "m_isWorkbench":
+               return m_isWorkbench;
+            case "m_ProcessingItemEvent":
+               return m_ProcessingItemEvent;
+            case "m_OtherInvData":
+               return m_OtherInvData;
+            case "m_CorpseLootMode":
+               return m_CorpseLootMode;
+            case "isOpen":
+               return isOpen;
+            case "selectedListEntry":
+               return selectedListEntry;
+            case "selectedList":
+               return selectedList;
+            case "modalActive":
+               return modalActive;
+            default:
+               return undefined;
+         }
+      }
+      
+      private function azosiInvoke(name:String, args:Array) : *
+      {
+         if(name == "onBackButton")
+         {
+            this.onBackButton();
+            return null;
+         }
+         if(name == "onInspectItem")
+         {
+            this.onInspectItem();
+            return null;
+         }
+         if(name == "refreshRows")
+         {
+            this.PlayerInventory_mc.ItemList_mc.SetIsDirty();
+            this.OfferInventory_mc.ItemList_mc.SetIsDirty();
+         }
+         return null;
+      }
+      
+      private function azosiDispatchTakeAll(container:uint, confirmed:Boolean = false) : void
+      {
+         var slot:Object = this.azosiLootSlot();
+         if(slot == null || slot.markerState < 0)
+         {
+            BSUIDataManager.dispatchEvent(new CustomEvent(EVENT_TAKE_ALL,{"containerID":container}));
+            return;
+         }
+         if(!this.azosiBeforeTakeAll())
+         {
+            return;
+         }
+         try
+         {
+            if(confirmed)
+            {
+               this.closeConfirmTakeAllModal();
+            }
+            slot.module.takeAll(container);
+         }
+         catch(dispatchError:Error)
+         {
+            this.azosiFault(slot);
+         }
       }
    }
 }
